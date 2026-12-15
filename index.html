@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="NICCK — your style, your identity.">
+  <title>NICCK — Online Store</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#home">NICCK<span>.</span></a>
+    <nav><a href="#shop">Shop</a><a href="#about">About</a><a href="#account">Account</a><a href="#cart">Cart <b id="cart-count">0</b></a></nav>
+  </header>
+
+  <main>
+    <section class="hero" id="home">
+      <div class="hero-copy">
+        <p class="eyebrow">NEW SEASON · NEW ENERGY</p>
+        <h1>YOUR STYLE.<br><em>YOUR IDENTITY.</em></h1>
+        <p>Everyday essentials, chosen to make a statement.</p>
+        <a class="button button-dark" href="#shop">Explore collection</a>
+      </div>
+      <div class="hero-art"><div class="hero-art-inner"><span>NICCK</span><small>EST. 2026</small></div></div>
+    </section>
+
+    <section class="section" id="shop">
+      <div class="section-heading"><div><p class="eyebrow">CURATED FOR YOU</p><h2>Shop the collection</h2></div><p class="muted">Simple pieces. Strong identity.</p></div>
+      <div id="product-grid" class="product-grid"><p>Loading products…</p></div>
+    </section>
+
+    <section class="feature-band" id="about"><p class="eyebrow">THE NICCK POINT OF VIEW</p><h2>Less noise.<br>More <em>you.</em></h2><p>Thoughtful everyday style with a clean, confident look.</p></section>
+
+    <section class="section split-section">
+      <div><p class="eyebrow">YOUR BAG</p><h2>Shopping cart</h2><p class="muted">Your selected items are saved on this device until checkout.</p></div>
+      <div id="cart" class="cart-panel"><p>Your cart is empty.</p></div>
+    </section>
+
+    <section class="section account-section" id="account">
+      <div><p class="eyebrow">NICCK MEMBERS</p><h2>Your account</h2><p class="muted">Sign in or create an account to place an order.</p></div>
+      <div class="account-panel">
+        <p id="auth-status" class="muted">You are not signed in.</p>
+        <form id="auth-form">
+          <label>Email<input type="email" id="email" required autocomplete="email" placeholder="you@example.com"></label>
+          <label>Password<input type="password" id="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
+          <div class="button-row"><button class="button button-dark" type="submit" id="signin-btn">Sign in</button><button class="button button-light" type="button" id="signup-btn">Create account</button></div>
+        </form>
+        <button class="text-button hidden" id="signout-btn">Sign out</button>
+      </div>
+    </section>
+
+    <section class="section checkout-section">
+      <div><p class="eyebrow">READY WHEN YOU ARE</p><h2>Checkout</h2><p class="muted">Enter delivery details. Sign in before placing an order.</p></div>
+      <form id="checkout-form" class="checkout-panel">
+        <label>Full name<input id="customer-name" required autocomplete="name"></label>
+        <label>Phone number<input id="customer-phone" required inputmode="tel" pattern="[0-9+() -]{8,18}"></label>
+        <label>Delivery address<textarea id="customer-address" required rows="3"></textarea></label>
+        <label>Payment method<select id="payment-method"><option value="cod">Cash on Delivery</option><option value="razorpay">Pay online with Razorpay</option></select></label>
+        <button class="button button-dark" type="submit">Place order</button>
+        <p class="fine-print">Online payments remain disabled until the secure Razorpay functions and keys are configured. Never put secret keys in this website.</p>
+      </form>
+    </section>
+  </main>
+
+  <footer><a class="brand" href="#home">NICCK<span>.</span></a><p>Your style. Your identity.</p><small>© <span id="year"></span> NICCK. All rights reserved.</small></footer>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
