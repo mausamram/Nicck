@@ -1,4 +1,5 @@
 // NICCK storefront. Add your Supabase project URL and publishable/anon key below.const SUPABASE_URL = "https://lxyfcriagcnfzzjfwxse.supabase.const SUPABASE_URL = "https://lxyfcriagcnfzzjfwxse.supabase.co";
+const SUPABASE_URL = "https://lxyfcriagcnfzzjfwxse.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_hXSVypmB_YAZFhzfqiaLqg_166jAYkL";
 const supabaseReady = true;
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
