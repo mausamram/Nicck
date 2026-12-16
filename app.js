@@ -1,4 +1,3 @@
-
 const SUPABASE_URL = "https://lxyfcriagcnfzzjfwxse.supabase.co";
 const SUPABASE_KEY = "sb_publishable_hXSVypmB_YAZFhzfqiaLqg_166jAYkL";
 
@@ -319,4 +318,4 @@ db.auth.onAuthStateChange(() => {
 
 loadProducts();
 renderCart();
-updateAuthStatus();
+
