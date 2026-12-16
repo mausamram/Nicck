@@ -6,9 +6,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const SUPABASE_ANON_KEY = "sb_publishable_hXSVypmB_YAZFhzfqiaLqg_166jAYkL";
 const supabaseReady = true;
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const db = supabaseReady ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-
+const db = window.supabase.createclient (SUPABASE_URL,SUPABASE_ANON_KEY);
 const starterProducts = [
   {id:"demo-1",name:"Essential Tee",description:"Everyday relaxed-fit T-shirt",price:599,image:"",active:true},
   {id:"demo-2",name:"Everyday Hoodie",description:"A clean, comfortable layer",price:1299,image:"",active:true},
