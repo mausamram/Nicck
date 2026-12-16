@@ -1,321 +1,489 @@
-const SUPABASE_URL = "https://lxyfcriagcnfzzjfwxse.supabase.co";
-const SUPABASE_KEY = "sb_publishable_hXSVypmB_YAZFhzfqiaLqg_166jAYkL";
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+/* NICCK - Complete Store App */
+(() => {
+  "use strict";
 
-let products = [];
-let selectedCategory = "Men";
-let cart = JSON.parse(localStorage.getItem("nicck_cart") || "[]");
-let currentUser = null;
+  const SUPABASE_URL = "https://lxyfcriagcnfzzjfwxse.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_hXSVypmB_YAZFhzfqiaLqg_166jAYkL";
 
-const demoProducts = [
-  { id: "m1", name: "Oversized T-Shirt", description: "Premium everyday fit", price: 599, category: "Men", active: true },
-  { id: "m2", name: "Premium Hoodie", description: "Comfortable premium hoodie", price: 1299, category: "Men", active: true },
-  { id: "m3", name: "Casual Shirt", description: "Smart casual style", price: 899, category: "Men", active: true },
-  { id: "m4", name: "Baggy Jeans", description: "Relaxed fit denim", price: 1499, category: "Men", active: true },
-  { id: "m5", name: "Cargo Pants", description: "Everyday utility style", price: 1199, category: "Men", active: true },
-  { id: "m6", name: "Sweatshirt", description: "Soft and comfortable", price: 999, category: "Men", active: true },
-  { id: "w1", name: "Women's Oversized Tee", description: "Relaxed everyday fit", price: 599, category: "Women", active: true },
-  { id: "w2", name: "Women's Hoodie", description: "Premium comfort", price: 1199, category: "Women", active: true },
-  { id: "w3", name: "Women's Top", description: "Stylish everyday top", price: 699, category: "Women", active: true },
-  { id: "w4", name: "Women's Casual Shirt", description: "Modern casual style", price: 899, category: "Women", active: true },
-  { id: "w5", name: "Women's Baggy Jeans", description: "Relaxed fit denim", price: 1399, category: "Women", active: true },
-  { id: "w6", name: "Women's Cargo Pants", description: "Trendy everyday style", price: 1199, category: "Women", active: true },
-  { id: "w7", name: "Women's Sweatshirt", description: "Soft premium fabric", price: 999, category: "Women", active: true },
-  { id: "w8", name: "Women's Dress", description: "Elegant everyday dress", price: 1499, category: "Women", active: true }
-];
+  const PHOTO_BASE =
+    "https://lxyfcriagcnfzzjfwxse.supabase.co/storage/v1/object/public/product-images/";
 
-function element(id) {
-  return document.getElementById(id);
-}
+  const $ = (id) => document.getElementById(id);
 
-function safeText(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;",
-    '"': "&quot;", "'": "&#39;"
-  })[char]);
-}
+  let db = null;
+  let currentUser = null;
+  let cart = [];
+  let allProducts = [];
+  let activeCategory = "All";
 
-function money(value) {
-  return "₹" + Number(value || 0).toLocaleString("en-IN");
-}
+  const demoProducts = [
+    { id:"demo-1", name:"Oversized T-Shirt", description:"Premium everyday fit", price:599, category:"Men", image:"men_product_01.jpg" },
+    { id:"demo-2", name:"Premium Hoodie", description:"Comfortable streetwear", price:1299, category:"Men", image:"men_product_02.jpg" },
+    { id:"demo-3", name:"Casual Shirt", description:"Modern casual style", price:899, category:"Men", image:"men_product_03.jpg" },
+    { id:"demo-4", name:"Baggy Jeans", description:"Relaxed fit denim", price:1199, category:"Men", image:"men_product_04.jpg" },
+    { id:"demo-5", name:"Cargo Pants", description:"Everyday street style", price:1099, category:"Men", image:"men_product_05.jpg" },
+    { id:"demo-6", name:"Sweatshirt", description:"Soft premium fabric", price:999, category:"Men", image:"men_product_06.jpg" },
+    { id:"demo-7", name:"Women Top", description:"Everyday fashion", price:699, category:"Women", image:"women_product_01.jpg" },
+    { id:"demo-8", name:"Women Hoodie", description:"Comfortable fit", price:1199, category:"Women", image:"women_product_02.jpg" },
+    { id:"demo-9", name:"Women Casual Shirt", description:"Modern everyday style", price:899, category:"Women", image:"women_product_03.jpg" },
+    { id:"demo-10", name:"Women Sweatshirt", description:"Premium comfort", price:999, category:"Women", image:"women_product_04.jpg" }
+  ];
 
-function saveCart() {
-  localStorage.setItem("nicck_cart", JSON.stringify(cart));
-}
-
-function showToast(message) {
-  const toast = element("toast");
-  if (toast) {
-    toast.textContent = message;
-    toast.classList.add("show");
-    setTimeout(() => toast.classList.remove("show"), 2500);
-  } else {
-    alert(message);
-  }
-}
-
-async function loadProducts() {
-  const grid = element("product-grid");
-  if (grid) grid.innerHTML = "<p>Loading products...</p>";
-
-  const { data, error } = await db
-    .from("products")
-    .select("id,name,description,price,image_url,active,category")
-    .eq("active", true)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Product loading error:", error);
-    products = demoProducts;
-    showToast("Demo products showing. Database check karein.");
-  } else if (data && data.length > 0) {
-    products = data;
-  } else {
-    products = demoProducts;
-    showToast("Abhi demo products dikh rahe hain.");
+  function toast(message) {
+    const el = $("toast");
+    if (el) {
+      el.textContent = message;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 3000);
+    } else {
+      alert(message);
+    }
   }
 
-  renderProducts();
-}
-
-function renderProducts() {
-  const grid = element("product-grid");
-  if (!grid) return;
-
-  const filtered = products.filter(product =>
-    String(product.category || "Men").toLowerCase() === selectedCategory.toLowerCase()
-  );
-
-  if (!filtered.length) {
-    grid.innerHTML = "<p>Is category mein abhi products available nahi hain.</p>";
-    return;
+  function money(value) {
+    return "₹" + Number(value || 0).toLocaleString("en-IN");
   }
 
-  grid.innerHTML = filtered.map(product => `
-    <article class="product-card">
-      ${
-        product.image_url
-          ? `<img src="${safeText(product.image_url)}" alt="${safeText(product.name)}">`
-          : `<div class="product-placeholder">NICCK</div>`
-      }
-      <div class="product-info">
-        <h3>${safeText(product.name)}</h3>
-        <p>${safeText(product.description || "")}</p>
-        <strong>${money(product.price)}</strong>
-        <button type="button" data-add="${safeText(product.id)}">
-          Add to Cart
-        </button>
-      </div>
-    </article>
-  `).join("");
-}
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;",
+      '"':"&quot;", "'":"&#39;"
+    }[c]));
+  }
 
-function renderCart() {
-  const container = element("cart");
-  if (!container) return;
+  function getProductImage(product, index) {
+    if (product.image_url) return product.image_url;
+    if (product.image) return PHOTO_BASE + product.image;
 
-  const total = cart.reduce(
-    (sum, item) => sum + Number(item.price) * Number(item.quantity), 0
-  );
+    const category = String(product.category || "Men").toLowerCase();
+    if (category.includes("women")) {
+      return PHOTO_BASE + "women_product_" +
+        String((index % 4) + 1).padStart(2, "0") + ".jpg";
+    }
 
-  container.innerHTML = `
-    <h2>Your Cart (${cart.reduce((s, i) => s + i.quantity, 0)})</h2>
-    ${
-      cart.length
-        ? cart.map(item => `
-          <div class="cart-item">
-            <span>${safeText(item.name)} × ${item.quantity}</span>
-            <strong>${money(item.price * item.quantity)}</strong>
-            <button type="button" data-remove="${safeText(item.id)}">Remove</button>
+    return PHOTO_BASE + "men_product_" +
+      String((index % 6) + 1).padStart(2, "0") + ".jpg";
+  }
+
+  function setupCategoryButtons() {
+    const grid = $("product-grid");
+    if (!grid || $("nicck-filters")) return;
+
+    const filters = document.createElement("div");
+    filters.id = "nicck-filters";
+    filters.style.cssText =
+      "display:flex;gap:10px;flex-wrap:wrap;margin:20px 0;";
+
+    filters.innerHTML = `
+      <button type="button" data-category="All">ALL</button>
+      <button type="button" data-category="Men">MEN</button>
+      <button type="button" data-category="Women">WOMEN</button>
+    `;
+
+    grid.parentNode.insertBefore(filters, grid);
+
+    filters.querySelectorAll("button").forEach((button) => {
+      button.style.cssText =
+        "padding:11px 20px;border:1px solid #171714;background:white;color:#171714;font-weight:bold;";
+
+      button.addEventListener("click", () => {
+        activeCategory = button.dataset.category;
+        renderProducts();
+      });
+    });
+  }
+
+  function renderProducts() {
+    const grid = $("product-grid");
+    if (!grid) return;
+
+    const visibleProducts = allProducts.filter((p) => {
+      if (activeCategory === "All") return true;
+      return String(p.category || "Men").toLowerCase() ===
+        activeCategory.toLowerCase();
+    });
+
+    if (!visibleProducts.length) {
+      grid.innerHTML = "<p>No products found.</p>";
+      return;
+    }
+
+    grid.innerHTML = visibleProducts.map((p) => {
+      const index = allProducts.indexOf(p);
+      const image = getProductImage(p, index);
+
+      return `
+        <article class="product-card">
+          <div class="product-image">
+            <img
+              src="${escapeHtml(image)}"
+              alt="${escapeHtml(p.name)}"
+              loading="lazy"
+              onerror="this.onerror=null;this.src='${PHOTO_BASE}men_model_01.jpg';"
+            >
           </div>
-        `).join("")
-        : "<p>Your cart is empty.</p>"
-    }
-    <h3>Total: ${money(total)}</h3>
-  `;
-}
+          <div class="product-info">
+            <div>
+              <h3>${escapeHtml(p.name)}</h3>
+              <span class="muted">${escapeHtml(p.description || "")}</span>
+            </div>
+            <p>${money(p.price)}</p>
+          </div>
+          <button class="add-button" type="button"
+            data-add="${escapeHtml(p.id)}">ADD TO BAG</button>
+        </article>
+      `;
+    }).join("");
 
-function addToCart(id) {
-  const product = products.find(item => String(item.id) === String(id));
-  if (!product) return;
-
-  const existing = cart.find(item => String(item.id) === String(id));
-
-  if (existing) {
-    existing.quantity += 1;
-  } else {
-    cart.push({
-      id: product.id,
-      name: product.name,
-      price: Number(product.price),
-      quantity: 1
+    grid.querySelectorAll("[data-add]").forEach((button) => {
+      button.addEventListener("click", () => {
+        addToCart(button.dataset.add);
+      });
     });
   }
 
-  saveCart();
-  renderCart();
-  showToast("Product cart mein add ho gaya!");
-}
-
-function removeFromCart(id) {
-  cart = cart.filter(item => String(item.id) !== String(id));
-  saveCart();
-  renderCart();
-}
-
-async function updateAuthStatus() {
-  const { data } = await db.auth.getSession();
-  currentUser = data.session?.user || null;
-
-  const status = element("auth-status");
-  if (status) {
-    status.textContent = currentUser
-      ? "Logged in: " + currentUser.email
-      : "You are not logged in.";
-  }
-
-  const signout = element("signout-btn");
-  if (signout) signout.hidden = !currentUser;
-}
-
-async function signUp() {
-  const email = element("email")?.value.trim();
-  const password = element("password")?.value;
-
-  if (!email || !password) return showToast("Email aur password bharein.");
-  if (password.length < 6) return showToast("Password minimum 6 characters ka ho.");
-
-  const { error } = await db.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: "https://mausamram.github.io/Nicck/"
+  function saveCart() {
+    try {
+      localStorage.setItem("nicck-cart", JSON.stringify(cart));
+    } catch (e) {
+      console.error("Cart save error:", e);
     }
-  });
-
-  if (error) return showToast(error.message);
-
-  showToast("Account created! Email check karein.");
-}
-
-async function signIn() {
-  const email = element("email")?.value.trim();
-  const password = element("password")?.value;
-
-  if (!email || !password) return showToast("Email aur password bharein.");
-
-  const { error } = await db.auth.signInWithPassword({ email, password });
-
-  if (error) return showToast(error.message);
-
-  await updateAuthStatus();
-  showToast("Login successful!");
-}
-
-async function signOut() {
-  const { error } = await db.auth.signOut();
-  if (error) return showToast(error.message);
-
-  currentUser = null;
-  await updateAuthStatus();
-  showToast("Logout successful!");
-}
-
-async function placeOrder(event) {
-  event.preventDefault();
-
-  if (!currentUser) {
-    showToast("Order karne se pehle login karein.");
-    return;
+    renderCart();
   }
 
-  if (!cart.length) {
-    showToast("Your cart is empty.");
-    return;
+  function addToCart(id) {
+    const product = allProducts.find(
+      (p) => String(p.id) === String(id)
+    );
+    if (!product) return;
+
+    const existing = cart.find(
+      (item) => String(item.id) === String(id)
+    );
+
+    if (existing) {
+      existing.qty++;
+    } else {
+      cart.push({
+        id: product.id,
+        name: product.name,
+        price: Number(product.price),
+        qty: 1
+      });
+    }
+
+    saveCart();
+    toast("Product added to your bag!");
   }
 
-  const name = element("customer-name")?.value.trim();
-  const phone = element("customer-phone")?.value.trim();
-  const address = element("customer-address")?.value.trim();
-  const payment = element("payment-method")?.value || "COD";
+  function renderCart() {
+    const panel = $("cart");
+    const count = $("cart-count");
 
-  if (!name || !phone || !address) {
-    showToast("Delivery details complete karein.");
-    return;
-  }
-
-  if (payment !== "COD") {
-    showToast("Razorpay abhi configure nahi hua. COD select karein.");
-    return;
-  }
-
-  const total = cart.reduce(
-    (sum, item) => sum + Number(item.price) * item.quantity, 0
-  );
-
-  const orderItems = cart.map(item => ({
-    product_id: String(item.id),
-    name: item.name,
-    price: Number(item.price),
-    quantity: item.quantity
-  }));
-
-  const { error } = await db.from("orders").insert({
-    user_id: currentUser.id,
-    customer_name: name,
-    phone: phone,
-    address: address,
-    items: orderItems,
-    total_amount: total,
-    payment_method: "COD",
-    status: "pending"
-  });
-
-  if (error) {
-    console.error("Order error:", error);
-    showToast("Order save nahi hua: " + error.message);
-    return;
-  }
-
-  cart = [];
-  saveCart();
-  renderCart();
-  element("checkout-form")?.reset();
-  showToast("Order placed successfully!");
-}
-
-document.addEventListener("click", event => {
-  const addButton = event.target.closest("[data-add]");
-  if (addButton) addToCart(addButton.dataset.add);
-
-  const removeButton = event.target.closest("[data-remove]");
-  if (removeButton) removeFromCart(removeButton.dataset.remove);
-
-  const categoryButton = event.target.closest("[data-category]");
-  if (categoryButton) {
-    selectedCategory = categoryButton.dataset.category;
-
-    document.querySelectorAll("[data-category]").forEach(button => {
-      button.classList.toggle(
-        "active",
-        button.dataset.category === selectedCategory
+    if (count) {
+      count.textContent = String(
+        cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)
       );
+    }
+
+    if (!panel) return;
+
+    if (!cart.length) {
+      panel.innerHTML = "<p>Your cart is empty.</p>";
+      return;
+    }
+
+    panel.innerHTML = cart.map((item, index) => `
+      <div class="cart-line">
+        <span>${escapeHtml(item.name)} × ${item.qty}</span>
+        <span>
+          ${money(item.price * item.qty)}
+          <button type="button" data-remove="${index}">Remove</button>
+        </span>
+      </div>
+    `).join("") + `
+      <div class="cart-total">
+        Total: ${money(cart.reduce(
+          (sum, item) => sum + item.price * item.qty, 0
+        ))}
+      </div>
+    `;
+
+    panel.querySelectorAll("[data-remove]").forEach((button) => {
+      button.addEventListener("click", () => {
+        cart.splice(Number(button.dataset.remove), 1);
+        saveCart();
+      });
     });
-
-    renderProducts();
   }
-});
 
-element("signup-btn")?.addEventListener("click", signUp);
-element("signin-btn")?.addEventListener("click", signIn);
-element("signout-btn")?.addEventListener("click", signOut);
-element("checkout-form")?.addEventListener("submit", placeOrder);
+  async function loadProducts() {
+    allProducts = demoProducts.map((p) => ({ ...p }));
 
-db.auth.onAuthStateChange(() => {
-  updateAuthStatus();
-});
+    if (db) {
+      try {
+        const { data, error } = await db
+          .from("products")
+          .select("id,name,description,price,image_url,active,category")
+          .eq("active", true)
+          .order("created_at", { ascending: false });
 
-loadProducts();
-renderCart();
+        if (error) throw error;
 
+        if (data && data.length) {
+          allProducts = data.map((p, index) => ({
+            ...p,
+            category: p.category || "Men",
+            image_url: p.image_url || "",
+            image: p.image || ""
+          }));
+        }
+      } catch (error) {
+        console.error("Product database error:", error);
+        toast("Showing sample products. Database products could not load.");
+      }
+    }
+
+    setupCategoryButtons();
+    renderProducts();
+    renderCart();
+  }
+
+  function updateAuthUI() {
+    const status = $("auth-status");
+    const form = $("auth-form");
+    const signout = $("signout-btn");
+
+    if (status) {
+      status.textContent = currentUser
+        ? "Signed in as " + currentUser.email
+        : "You are not signed in.";
+    }
+
+    if (form) form.classList.toggle("hidden", !!currentUser);
+    if (signout) signout.classList.toggle("hidden", !currentUser);
+  }
+
+  async function refreshSession() {
+    if (!db) {
+      updateAuthUI();
+      return;
+    }
+
+    try {
+      const { data, error } = await db.auth.getSession();
+      if (error) throw error;
+
+      currentUser = data.session ? data.session.user : null;
+      updateAuthUI();
+
+      db.auth.onAuthStateChange((_event, session) => {
+        currentUser = session ? session.user : null;
+        updateAuthUI();
+      });
+    } catch (error) {
+      console.error("Session error:", error);
+      updateAuthUI();
+    }
+  }
+
+  function setupAuth() {
+    const form = $("auth-form");
+
+    if (form) {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        if (!db) {
+          toast("Supabase connection unavailable.");
+          return;
+        }
+
+        const email = $("email")?.value.trim() || "";
+        const password = $("password")?.value || "";
+
+        try {
+          const { error } = await db.auth.signInWithPassword({
+            email, password
+          });
+          if (error) throw error;
+          toast("Login successful!");
+        } catch (error) {
+          toast(error.message || "Login failed.");
+        }
+      });
+    }
+
+    const signup = $("signup-btn");
+
+    if (signup) {
+      signup.addEventListener("click", async (event) => {
+        event.preventDefault();
+
+        if (!db) {
+          toast("Supabase connection unavailable.");
+          return;
+        }
+
+        const email = $("email")?.value.trim() || "";
+        const password = $("password")?.value || "";
+
+        if (!email || password.length < 6) {
+          toast("Enter email and password (minimum 6 characters).");
+          return;
+        }
+
+        signup.disabled = true;
+
+        try {
+          const { data, error } = await db.auth.signUp({
+            email, password
+          });
+          if (error) throw error;
+
+          toast(data.session
+            ? "Account created successfully!"
+            : "Account created. Check your email.");
+        } catch (error) {
+          toast(error.message || "Signup failed.");
+        } finally {
+          signup.disabled = false;
+        }
+      });
+    }
+
+    const signout = $("signout-btn");
+
+    if (signout) {
+      signout.addEventListener("click", async () => {
+        if (!db) return;
+
+        const { error } = await db.auth.signOut();
+
+        if (error) {
+          toast(error.message);
+          return;
+        }
+
+        currentUser = null;
+        updateAuthUI();
+        toast("Signed out.");
+      });
+    }
+  }
+
+  function setupCheckout() {
+    const form = $("checkout-form");
+    if (!form) return;
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (!cart.length) {
+        toast("Your cart is empty.");
+        return;
+      }
+
+      if (!db || !currentUser) {
+        toast("Please sign in before checkout.");
+        return;
+      }
+
+      const name = $("customer-name")?.value.trim() || "";
+      const phone = $("customer-phone")?.value.trim() || "";
+      const address = $("customer-address")?.value.trim() || "";
+      const method = $("payment-method")?.value || "cod";
+
+      if (!name || !phone || !address) {
+        toast("Please complete delivery details.");
+        return;
+      }
+
+      if (method === "razorpay") {
+        toast("Online payment is not configured yet. Choose COD.");
+        return;
+      }
+
+      const items = cart.map((item) => ({
+        product_id: String(item.id),
+        name: item.name,
+        unit_price: Number(item.price),
+        quantity: Number(item.qty)
+      }));
+
+      const total = cart.reduce(
+        (sum, item) => sum + Number(item.price) * Number(item.qty), 0
+      );
+
+      try {
+        const { data, error } = await db
+          .from("orders")
+          .insert({
+            user_id: currentUser.id,
+            customer_name: name,
+            customer_phone: phone,
+            delivery_address: address,
+            payment_method: "cod",
+            payment_status: "pending",
+            status: "placed",
+            total_amount: total,
+            items
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        cart = [];
+        saveCart();
+        form.reset();
+        toast("Order placed! Order ID: " + data.id);
+      } catch (error) {
+        console.error("Order error:", error);
+        toast("Order failed: " + error.message);
+      }
+    });
+  }
+
+  function startApp() {
+    try {
+      const savedCart = JSON.parse(
+        localStorage.getItem("nicck-cart") || "[]"
+      );
+      cart = Array.isArray(savedCart) ? savedCart : [];
+    } catch (error) {
+      cart = [];
+    }
+
+    setupCategoryButtons();
+    setupAuth();
+    setupCheckout();
+
+    const year = $("year");
+    if (year) year.textContent = new Date().getFullYear();
+
+    renderCart();
+
+    if (window.supabase &&
+        typeof window.supabase.createClient === "function") {
+      try {
+        db = window.supabase.createClient(
+          SUPABASE_URL,
+          SUPABASE_KEY
+        );
+      } catch (error) {
+        console.error("Supabase setup error:", error);
+      }
+    }
+
+    loadProducts();
+    refreshSession();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startApp);
+  } else {
+    startApp();
+  }
+})();
