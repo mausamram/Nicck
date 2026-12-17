@@ -1,5 +1,5 @@
 
-/* NICCK - Complete Store App */
+/* NICCK - Complete Store App with Email OTP */
 (() => {
   "use strict";
 
@@ -57,6 +57,7 @@
     if (product.image) return PHOTO_BASE + product.image;
 
     const category = String(product.category || "Men").toLowerCase();
+
     if (category.includes("women")) {
       return PHOTO_BASE + "women_product_" +
         String((index % 4) + 1).padStart(2, "0") + ".jpg";
@@ -232,7 +233,7 @@
         if (error) throw error;
 
         if (data && data.length) {
-          allProducts = data.map((p, index) => ({
+          allProducts = data.map((p) => ({
             ...p,
             category: p.category || "Men",
             image_url: p.image_url || "",
@@ -288,72 +289,151 @@
     }
   }
 
+  // EMAIL OTP LOGIN
   function setupAuth() {
     const form = $("auth-form");
+    if (!form) return;
 
-    if (form) {
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
+    const emailInput = $("email");
+    const passwordInput = $("password");
+    const signup = $("signup-btn");
+    const signout = $("signout-btn");
 
-        if (!db) {
-          toast("Supabase connection unavailable.");
-          return;
-        }
+    let otpSent = false;
+    let busy = false;
 
-        const email = $("email")?.value.trim() || "";
-        const password = $("password")?.value || "";
+    if (passwordInput) {
+      passwordInput.required = false;
+      passwordInput.style.display = "none";
 
-        try {
-          const { error } = await db.auth.signInWithPassword({
-            email, password
-          });
-          if (error) throw error;
-          toast("Login successful!");
-        } catch (error) {
-          toast(error.message || "Login failed.");
-        }
-      });
+      const passwordLabel = passwordInput.closest("label");
+      if (passwordLabel) passwordLabel.style.display = "none";
     }
 
-    const signup = $("signup-btn");
+    let otpInput = $("nicck-otp");
+
+    if (!otpInput) {
+      otpInput = document.createElement("input");
+      otpInput.id = "nicck-otp";
+      otpInput.type = "text";
+      otpInput.inputMode = "numeric";
+      otpInput.autocomplete = "one-time-code";
+      otpInput.maxLength = 6;
+      otpInput.placeholder = "Enter 6-digit email OTP";
+      otpInput.style.cssText =
+        "display:none;width:100%;padding:12px;margin:10px 0;box-sizing:border-box;";
+      form.appendChild(otpInput);
+    }
+
+    const loginButton =
+      $("signin-btn") || form.querySelector('button[type="submit"]');
+
+    async function sendOTP() {
+      if (busy) return;
+
+      if (!db) {
+        toast("Supabase connection unavailable.");
+        return;
+      }
+
+      const email = emailInput?.value.trim() || "";
+
+      if (!email) {
+        toast("Please enter your email address.");
+        emailInput?.focus();
+        return;
+      }
+
+      busy = true;
+      if (loginButton) loginButton.disabled = true;
+      if (signup) signup.disabled = true;
+
+      try {
+        const { error } = await db.auth.signInWithOtp({
+          email: email,
+          options: {
+            shouldCreateUser: true
+          }
+        });
+
+        if (error) throw error;
+
+        otpSent = true;
+        otpInput.style.display = "block";
+        otpInput.value = "";
+        otpInput.focus();
+
+        if (loginButton) loginButton.textContent = "VERIFY OTP";
+
+        toast("OTP sent! Please check your email.");
+      } catch (error) {
+        console.error("OTP send error:", error);
+        toast(error.message || "Could not send OTP.");
+      } finally {
+        busy = false;
+        if (loginButton) loginButton.disabled = false;
+        if (signup) signup.disabled = false;
+      }
+    }
+
+    async function verifyOTP() {
+      if (busy) return;
+
+      const email = emailInput?.value.trim() || "";
+      const token = otpInput.value.trim();
+
+      if (!email || !token) {
+        toast("Enter your email and OTP.");
+        return;
+      }
+
+      if (!/^[0-9]{6}$/.test(token)) {
+        toast("Please enter the 6-digit OTP.");
+        otpInput.focus();
+        return;
+      }
+
+      busy = true;
+      if (loginButton) loginButton.disabled = true;
+
+      try {
+        const { data, error } = await db.auth.verifyOtp({
+          email: email,
+          token: token,
+          type: "email"
+        });
+
+        if (error) throw error;
+
+        currentUser = data.user || data.session?.user || null;
+        otpSent = false;
+        updateAuthUI();
+        toast("Login successful!");
+      } catch (error) {
+        console.error("OTP verify error:", error);
+        toast(error.message || "Invalid or expired OTP.");
+      } finally {
+        busy = false;
+        if (loginButton) loginButton.disabled = false;
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (!otpSent) {
+        await sendOTP();
+      } else {
+        await verifyOTP();
+      }
+    });
 
     if (signup) {
       signup.addEventListener("click", async (event) => {
         event.preventDefault();
-
-        if (!db) {
-          toast("Supabase connection unavailable.");
-          return;
-        }
-
-        const email = $("email")?.value.trim() || "";
-        const password = $("password")?.value || "";
-
-        if (!email || password.length < 6) {
-          toast("Enter email and password (minimum 6 characters).");
-          return;
-        }
-
-        signup.disabled = true;
-
-        try {
-          const { data, error } = await db.auth.signUp({
-            email, password
-          });
-          if (error) throw error;
-
-          toast(data.session
-            ? "Account created successfully!"
-            : "Account created. Check your email.");
-        } catch (error) {
-          toast(error.message || "Signup failed.");
-        } finally {
-          signup.disabled = false;
-        }
+        await sendOTP();
       });
     }
-
-    const signout = $("signout-btn");
 
     if (signout) {
       signout.addEventListener("click", async () => {
@@ -487,3 +567,4 @@
     startApp();
   }
 })();
+
